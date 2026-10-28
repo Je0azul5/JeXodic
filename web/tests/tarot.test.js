@@ -58,13 +58,13 @@ test('interpretation rejects invented, reordered or missing cards',()=>{
 });
 test('personal questions never enter shared cache or deduplicate across users',async()=>{
   let cacheCalls=0,fetchCalls=0;
-  const deps={cache:{match:()=>{cacheCalls++},put:()=>{cacheCalls++}},fetcher:async()=>{fetchCalls++;await Promise.resolve();return azure()}};
+  const deps={premium:true,cache:{match:()=>{cacheCalls++},put:()=>{cacheCalls++}},fetcher:async()=>{fetchCalls++;await Promise.resolve();return azure()}};
   const results=await Promise.all([handleAI(request('tarot-user-a'),env,deps),handleAI(request('tarot-user-b'),env,deps)]);
   for(const result of results){assert.equal(result.status,200);assert.equal(result.headers.get('cache-control'),'no-store');assert.equal((await result.json()).kind,'tarot');}
   assert.equal(cacheCalls,0);assert.equal(fetchCalls,2);
 });
 test('failed reading keeps a safe retry message and does not fabricate an interpretation',async()=>{
-  const result=await handleAI(request('tarot-failure'),env,{fetcher:async()=>new Response('private error',{status:500})});
+  const result=await handleAI(request('tarot-failure'),env,{premium:true,fetcher:async()=>new Response('private error',{status:500})});
   assert.equal(result.status,502);
   const data=await result.json();assert.ok(data.error.includes('Tus cartas siguen disponibles'));assert.equal(data.content,undefined);
 });

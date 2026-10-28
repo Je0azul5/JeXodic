@@ -1,10 +1,12 @@
 import {handleAI} from './ai.js';
+import {anonymousSession} from './access.js';
 import assets from 'jexodic:assets';
 
 export default {
   async fetch(request,env) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith('/api/')) return handleAI(request,env);
+    if (path === '/api/session' && request.method === 'GET') return Response.json(anonymousSession(env),{headers:{'Cache-Control':'no-store'}});
+    if (path.startsWith('/api/')) return handleAI(request,env,{premium:anonymousSession(env).premium});
     if (!['GET','HEAD'].includes(request.method)) return new Response('Método no permitido',{status:405});
     const asset = assets[path === '/' ? '/index.html' : path];
     if (!asset) return new Response('No encontrado',{status:404});

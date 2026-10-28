@@ -35,3 +35,7 @@ administrators can still retrieve them.
 regional/random suffix. Do not assume the URL is `jexodic.azurewebsites.net`.
 The in-memory AI cache and daily quota reset on process restart and apply per
 worker process; `AI_DAILY_LIMIT=100` is not an account-wide spend limit.
+
+## GitHub Actions
+
+The single CI/CD workflow is `.github/workflows/main_jexodic.yml`. It deploys only the tested ZIP using GitHub OIDC and a dedicated user-assigned identity scoped to the web app. It does not execute this Bicep template or change app settings. See [the setup and activation guide](../docs/github-actions-azure.md); deployment remains gated until explicitly enabled.

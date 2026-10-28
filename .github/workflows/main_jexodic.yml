@@ -1,0 +1,133 @@
+name: JeXodic · Azure App Service
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never interrupt an in-flight deployment when a new commit arrives.
+concurrency:
+  group: jexodic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and package · Node 24
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+        shell: bash
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24.x'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build the App Service ZIP
+        run: npm run package:azure
+
+      - name: Verify ZIP contents and isolated startup
+        run: npm run verify:azure
+
+      - name: Upload only the deployable ZIP
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: jexodic-azure-${{ github.sha }}
+          path: web/dist/jexodic-azure.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  deploy:
+    name: Deploy · jexodic
+    needs: build
+    # Repository variable is intentionally unset/false until the first deployment is approved.
+    if: >-
+      github.repository == 'Je0azul5/JeXodic' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://jexodic.azurewebsites.net
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CORE_OUTPUT: none
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Validate deployment identity configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$AZURE_CLIENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || { echo 'Configure AZURE_CLIENT_ID with the jexodic-mi client ID.'; exit 1; }
+          [[ "$AZURE_TENANT_ID" == '9367efa3-2f2d-4570-8ca0-8bd1c8ff760e' ]] || { echo 'AZURE_TENANT_ID must identify the Azure resource tenant.'; exit 1; }
+          [[ "$AZURE_SUBSCRIPTION_ID" == '683edf68-183f-4abd-9520-f25e5766bfef' ]] || { echo 'AZURE_SUBSCRIPTION_ID must identify JeSubs.'; exit 1; }
+
+      - name: Download this run's tested package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: jexodic-azure-${{ github.sha }}
+          path: package
+
+      - name: Azure login via GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          audience: api://AzureADTokenExchange
+
+      - name: Check existing runtime and startup command
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(az webapp config show --resource-group gomun --name jexodic --query linuxFxVersion --output tsv)
+          startup=$(az webapp config show --resource-group gomun --name jexodic --query appCommandLine --output tsv)
+          [[ "$runtime" == 'NODE|24-lts' ]] || { echo 'Expected App Service runtime NODE|24-lts.'; exit 1; }
+          [[ "$startup" == 'npm start' ]] || { echo 'Expected App Service startup command npm start.'; exit 1; }
+
+      - name: Deploy the tested ZIP
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3
+        with:
+          app-name: jexodic
+          resource-group-name: gomun
+          slot-name: production
+          package: package/jexodic-azure.zip
+
+      - name: Verify public health and session endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 5 --max-time 15 \
+            https://jexodic.azurewebsites.net/healthz \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"; print("Health: OK")'
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 5 --max-time 15 \
+            https://jexodic.azurewebsites.net/api/session \
+            | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["ssoEnabled"] is True and s["authenticated"] is False; print("Anonymous session endpoint: OK")'

@@ -15,7 +15,7 @@ async function collect(directory,prefix=''){
 }
 await collect('dist/azure-client');
 await mkdir('dist/azure',{recursive:true});
-await bundle({entryPoints:['server/app-service.js'],outfile:'dist/azure/server.mjs',bundle:true,format:'esm',platform:'node',target:'node24',minify:true,plugins:[{
+await bundle({entryPoints:['server/app-service.js'],outfile:'dist/azure/server.mjs',bundle:true,format:'esm',platform:'node',target:'node24',minify:true,banner:{js:"import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);"},plugins:[{
   name:'public-assets',setup(build){
     build.onResolve({filter:/^jexodic:assets$/},()=>({path:'assets',namespace:'embedded'}));
     build.onLoad({filter:/.*/,namespace:'embedded'},()=>({loader:'js',contents:`const assets=${JSON.stringify(assets)};for(const asset of Object.values(assets)){asset.body=Buffer.from(asset.base64,'base64');delete asset.base64}export default assets;`}));

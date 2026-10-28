@@ -126,6 +126,7 @@ export async function handleAI(request, env, dependencies={}) {
     if (body.length > 12000) return reply({error:'Solicitud demasiado grande.'},413);
     input = normalizeInput(JSON.parse(body));
   } catch { return reply({error:'Los datos de la lectura no son válidos.'},400); }
+  if (!['quote','daily'].includes(input.kind) && dependencies.premium !== true) return reply({error:dependencies.authenticated?'Necesitas una suscripción activa para esta lectura.':'Inicia sesión y activa tu suscripción para esta lectura.'},dependencies.authenticated?403:401);
   // Free-text questions must never enter a shared persistent cache.
   const cache = input.kind === 'tarot' ? null : dependencies.cache ?? globalThis.caches?.default;
   const fingerprint = JSON.stringify({version:1,model:env.AZURE_OPENAI_DEPLOYMENT,...(input.kind==='tarot'?{identity}:{}),...input});

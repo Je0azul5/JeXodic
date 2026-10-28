@@ -2,15 +2,17 @@
 
 Web pública en Azure: [jexodic.azurewebsites.net](https://jexodic.azurewebsites.net).
 
-App web en español para explorar astrología occidental tropical y numerología como entretenimiento y reflexión personal. Sin cuentas ni cobros.
+App web en español para explorar astrología occidental tropical y numerología como entretenimiento y reflexión personal. Frase del día y horóscopo gratuitos. Registro y sesión con Microsoft Entra External ID (Google o código por correo); contratación de suscripciones pendiente.
 
 ## Desarrollo
 
-Requiere Node.js 22.12+ o 24 LTS y npm.
+Requiere Node.js 24 LTS y npm.
 
 ```sh
 cd web
 npm ci
+cp .env.example .env.local
+# Completa ENTRA_CLIENT_SECRET localmente según docs/entra-external-id.md.
 npm run dev
 ```
 
@@ -22,6 +24,9 @@ npm run build
 La compilación de Sites genera un Worker ESM en `web/dist/server/index.js` y el cliente en `web/dist/client`. El Worker sirve los archivos públicos y las rutas de IA; necesita un alojamiento compatible con Cloudflare Workers. La navegación usa fragmentos.
 
 ## Azure App Service Linux
+
+El despliegue automático está preparado en [main_jexodic.yml](.github/workflows/main_jexodic.yml), con CI en Node 24 y OIDC. Permanece desactivado hasta configurar y autorizar la primera ejecución. Consulta [la configuración de GitHub/Azure y Deployment Center](docs/github-actions-azure.md). No generes otro workflow desde el portal.
+
 
 La aplicación también se empaqueta para Node.js 24 en App Service, conservando el código del cliente y la API de Azure OpenAI. Usa el plan existente `ASP-gomun-bb4f` (Linux B2), grupo `gomun`, región `canadacentral`, suscripción `JeSubs`. No crea otro plan ni modifica las otras aplicaciones del plan.
 
@@ -70,7 +75,7 @@ Sin hora: se usa mediodía local como referencia; no se muestran casas ni ascend
 
 El perfil, los favoritos y la caché diaria de contenido generado se conservan en localStorage del dispositivo. No se sincronizan entre dispositivos. El navegador puede impedir almacenamiento, compartir o copiar; se informa del error. Google Fonts carga tipografía externa con alternativas locales. El buscador de ciudades necesita conexión y disponibilidad del proveedor.
 
-Las lecturas ampliadas con IA están disponibles mediante un botón en Hoy, Mi carta, Numerología y Compatibilidad. Tarot tiene una consulta propia basada en las cartas sorteadas. Los tránsitos personales, la sinastría y el historial siguen pendientes; no se implementan pagos.
+Las lecturas ampliadas con IA están disponibles mediante un botón en Hoy, Mi carta, Numerología y Compatibilidad. Tarot tiene una consulta propia basada en las cartas sorteadas. Los tránsitos personales, la sinastría y el historial siguen pendientes; la contratación y la verificación de pagos siguen pendientes.
 
 ## Azure OpenAI
 
@@ -108,3 +113,16 @@ Pruebas de números maestros 11/22/33, año bisiesto, cambio histórico de Colom
 - [Luxon y zonas horarias](https://moment.github.io/luxon/api-docs/index.html)
 
 - [Azure OpenAI Responses API](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses?view=foundry-classic).
+
+
+## Cuentas y acceso Premium
+
+La integración usa MSAL Node en el servidor de App Service, código de autorización + PKCE, validación de ID tokens con jose y sesiones opacas HttpOnly. Sustituye la preparación anterior de Easy Auth; las cabeceras `x-ms-client-*` nunca autentican usuarios. Google se conecta exclusivamente mediante Entra External ID.
+
+Consulta [la guía de configuración y validación](docs/entra-external-id.md) antes de activar o desplegar. El registro debe usar la plataforma **Web**, con `http://localhost:5173/auth/callback` y `https://jexodic.azurewebsites.net/auth/callback`. La configuración privada está en [web/.env.example](web/.env.example).
+
+SSO queda habilitado por defecto y falla al arrancar si faltan credenciales; `APP_SSO_ENABLED=false` es una elección explícita de acceso abierto. El backend SQL es obligatorio con SSO en producción. La migración es un borrador pendiente de revisar contra el esquema existente: no se ha ejecutado y la aplicación no la ejecuta al iniciar. El almacén de archivos solo sirve para desarrollo.
+
+Frase y horóscopo son públicos. Las API de carta, numerología, compatibilidad y tarot verifican sesión y permiso Premium antes de consultar caché o IA. Iniciar sesión no concede Premium. Permisos y suscripciones se consultan en SQL, separados por aplicación. No hay checkout ni verificación de pagos. Los cálculos y textos editoriales incluidos en JavaScript son públicos; su pantalla de acceso no los convierte en contenido privado. Perfil de nacimiento y favoritos siguen locales y no se importan automáticamente.
+
+El Worker de Sites no ejecuta esta integración Node; con SSO activo mantiene denegadas las lecturas privadas. Para probar autenticación usa `npm run dev` o el paquete de Azure.

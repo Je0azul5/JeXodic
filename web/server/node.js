@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {createHmac,randomBytes} from 'node:crypto';
 import {isIP} from 'node:net';
 import {handleAI} from './ai.js';
+import {createAuthService} from './auth/service.js';
 
 export class MemoryCache {
   constructor(max=256){this.entries=new Map();this.max=max;}
@@ -38,11 +39,13 @@ function clientAddress(req,env){
   return address;
 }
 
-export function createNodeServer({assets,env=process.env,fetcher,cache=new MemoryCache()}={}){
+export function createNodeServer({assets,env=process.env,fetcher,cache=new MemoryCache(),authService}={}){
   const origin=env.PUBLIC_ORIGIN||`http://localhost:${env.PORT||8080}`;
   const parsedOrigin=new URL(origin);
   if(parsedOrigin.pathname!=='/'||parsedOrigin.search||parsedOrigin.hash||parsedOrigin.username||parsedOrigin.password)throw Error('PUBLIC_ORIGIN debe ser solo el origen de la aplicación.');
   if(env.NODE_ENV==='production'&&parsedOrigin.protocol!=='https:')throw Error('PUBLIC_ORIGIN debe usar HTTPS en producción.');
+  const auth=authService||createAuthService({...env,PUBLIC_ORIGIN:parsedOrigin.origin});
+  const loginLimits=new Map();
   const salt=randomBytes(32);
   const limit=Number(env.AI_DAILY_LIMIT||100);
   if(!Number.isInteger(limit)||limit<1||limit>100000)throw Error('AI_DAILY_LIMIT no válido.');
@@ -54,6 +57,16 @@ export function createNodeServer({assets,env=process.env,fetcher,cache=new Memor
       if(url.origin!==parsedOrigin.origin){res.writeHead(400).end();return;}
       let response;
       if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method))response=Response.json({status:'ok'});
+      else if(url.pathname.startsWith('/auth/')){
+        if(url.pathname==='/auth/login'){
+          const now=Date.now();for(const [key,value]of loginLimits)if(value.until<=now)loginLimits.delete(key);
+          const key=clientAddress(req,env),budget=loginLimits.get(key)||{count:0,until:now+60000};
+          budget.count++;loginLimits.set(key,budget);
+          if(budget.count>20 || loginLimits.size>2000){res.writeHead(429,{'Cache-Control':'no-store','Retry-After':'60'}).end('Espera un minuto antes de iniciar sesión.');return;}
+        }
+        response=await auth.handle(req,url);
+      }
+      else if(url.pathname==='/api/session' && req.method==='GET')response=Response.json(await auth.session(req),{headers:{'Cache-Control':'no-store'}});
       else if(url.pathname.startsWith('/api/')){
         const chunks=[];let length=0;
         for await(const chunk of req){length+=chunk.length;if(length>12000){res.writeHead(413,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:'Solicitud demasiado grande.'}));return;}chunks.push(chunk);}
@@ -62,7 +75,8 @@ export function createNodeServer({assets,env=process.env,fetcher,cache=new Memor
         for(const [name,value]of Object.entries(req.headers))if(value!==undefined)headers.set(name,Array.isArray(value)?value.join(','):value);
         const request=new Request(url,{method:req.method,headers,...(body.length&&!['GET','HEAD'].includes(req.method)?{body}:{})});
         const identity='public-'+createHmac('sha256',salt).update(clientAddress(req,env)).digest('hex');
-        response=await handleAI(request,env,{identity,cache,allowGeneration,fetcher});
+        const session=await auth.session(req);
+        response=await handleAI(request,env,{identity:session.authenticated?`${session.user.provider}:${session.user.id}`:identity,authenticated:session.authenticated,premium:session.premium,cache,allowGeneration,fetcher});
       }else if(!['GET','HEAD'].includes(req.method))response=new Response('Método no permitido',{status:405});
       else{
         const asset=assets[url.pathname==='/'?'/index.html':url.pathname];
@@ -73,7 +87,9 @@ export function createNodeServer({assets,env=process.env,fetcher,cache=new Memor
       response.headers.set('X-Frame-Options','DENY');
       response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
       if(env.NODE_ENV==='production')response.headers.set('Strict-Transport-Security','max-age=31536000');
-      res.writeHead(response.status,Object.fromEntries(response.headers));
+      const responseHeaders=Object.fromEntries(response.headers);
+      if(response.headers.has('set-cookie'))responseHeaders['set-cookie']=response.headers.getSetCookie();
+      res.writeHead(response.status,responseHeaders);
       res.end(req.method==='HEAD'?undefined:Buffer.from(await response.arrayBuffer()));
     }catch{
       if(!res.headersSent)res.writeHead(500,{'Content-Type':'application/json','Cache-Control':'no-store'});

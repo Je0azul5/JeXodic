@@ -1,0 +1,27 @@
+/* A quiet night sky shared by every section. */
+:root{background:#050506;color:#f2eee5;--gold:#e1bd72;--muted:#b5aea2;--border:#d7b77424;--panel:#10100e}
+body{isolation:isolate;background:#050506}
+body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(1px 1px at 17px 29px,#f8e8c9 95%,transparent),radial-gradient(1px 1px at 79px 113px,#d2ae68b3 95%,transparent),radial-gradient(1.5px 1.5px at 149px 67px,#fff3d8cc 95%,transparent),radial-gradient(.7px .7px at 43px 179px,#e8e0cc99 95%,transparent),radial-gradient(ellipse at 78% 8%,#b68a2d15,transparent 45%);background-size:233px 241px,307px 311px,457px 419px,173px 197px,100% 100%}
+aside{background:#090908f5;border-color:var(--border)}
+main{background:radial-gradient(ellipse at 85% 12%,#b88c3410,transparent 48%)}
+header{background:#06060666;border-color:var(--border)}
+.card{background:linear-gradient(135deg,#17150fef,#0c0c0bf5);border-color:var(--border);box-shadow:0 12px 36px #0003}
+.hero,.tarot-table{background:radial-gradient(ellipse at 75% 30%,#b68b3920,transparent 65%),linear-gradient(120deg,#15130fdd,#080809e8);border-color:#d7b77440}
+.hero:before{opacity:.7}
+.astro-wheel .planet-bg{fill:#15130f;stroke:#c7a66855}
+.quote-card{background:radial-gradient(ellipse at 50% 25%,#b68b391a,transparent 70%),#0e0e0def;border-color:#d7b77433}
+.hero p,.hero-note,.reading-intro,.reading-row p,.quote-actions button,.reflection p,.tarot-answer p,.tarot-card-readings p,.tarot-note p{color:#bbb2a3}
+.page-heading>.eyebrow,.brand-caption,.fine,.section-title>span,.tarot-question-meta{color:#a69d8d}
+input,select,.tarot-intention textarea,.sign-heading select{background:#090909;border-color:#d7b77436;color:#f2eee5}
+.gold-button{background:linear-gradient(120deg,#eed49a,#cfa859);border-color:#ebcb88;color:#20190e}
+.gold-button:hover{background:#f1d89e}
+.number-orb{background:radial-gradient(circle,#c59b3524,transparent 70%);border-color:#d7b77488;box-shadow:0 0 0 9px #d7b77408,0 0 0 10px #d7b77425,0 0 70px #ba8c2615}
+.number-purpose{max-width:780px;margin:28px auto;padding:26px;border:1px solid #d7b77440;border-radius:12px;background:radial-gradient(ellipse at 100% 0,#d7b7740d,transparent 70%),#08080888}
+.number-purpose>h3{font-family:'Playfair Display',Georgia,serif;font-size:23px;color:#eed7a7;margin:22px 0 10px}.number-purpose>.eyebrow+h3{margin-top:0}.number-purpose>p{color:#c4bcaf;line-height:1.9}.number-purpose>.fine{font-size:11px;color:var(--muted)}
+.tarot-suggestions{border:0;padding:0;margin:0 0 24px;min-width:0}.tarot-suggestions legend{font-size:12px;color:var(--gold);padding:0}.tarot-suggestions>p{font-size:11px;color:var(--muted);margin:6px 0 12px}.tarot-suggestions>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tarot-suggestions button{text-align:left;padding:10px 12px;font-size:11px;line-height:1.65;border-color:#d7b77428;background:#d7b77404;color:#c9c0b1}.tarot-suggestions button>span{display:block;font-size:9px;color:var(--gold);margin-bottom:4px}.tarot-suggestions button:hover:enabled,.tarot-suggestions button[aria-pressed=true]{border-color:#d7b77499;background:#d7b77412}.tarot-suggestions:disabled button{cursor:default;opacity:.5}
+.tarot-table:before{opacity:.55}
+.tarot-deck>div,.tarot-card-back,.tarot-pile>button{background:linear-gradient(135deg,#292116,#0e0e0c)}
+.tarot-card-back:hover,.tarot-pile>button:hover:enabled{background:linear-gradient(135deg,#3a2d18,#17140e)}
+.tarot-face{background:radial-gradient(ellipse at 50% 35%,#b68b3929,transparent 80%),#13120f}
+.tarot-tooltip[popover]{background:#17150f;color:#ded3be;border-color:#d7b77466}
+@media(max-width:560px){aside{background:#090908f5}.number-purpose{padding:20px}.number-purpose>h3{font-size:21px}.tarot-suggestions>div{grid-template-columns:1fr}}
